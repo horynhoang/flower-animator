@@ -12,7 +12,7 @@
 */
 (function FlowerAnimator(thisObj) {
 
-    var VERSION = "4.2.0";
+    var VERSION = "4.2.1";
     var UPDATE_URL = "https://raw.githubusercontent.com/horynhoang/flower-animator/main/Flower_Animator.jsx";
     var SECTION = "FlowerAnimator";
     var END_MARK = "// END_OF_FLOWER_ANIMATOR";
@@ -1193,11 +1193,11 @@
 
         // --- Muc 3: FFX ---
         separator(bottom);
-        section(bottom, "ANIMATION PRESET (.ffx)");
-        var txFfx = caption(bottom, "No file selected");
+        var gFfx = foldSection(bottom, "ANIMATION PRESET (.ffx)", "openFfx");
+        var txFfx = caption(gFfx, "No file selected");
         txFfx.truncate = "middle";
         txFfx.preferredSize = [220, 18];
-        var rowF = group(bottom, "row", 4);
+        var rowF = group(gFfx, "row", 4);
         var btnPick = flatButton(rowF, "Choose .ffx\u2026", "soft", "Choose an animation preset file", 90);
         var btnFfx = flatButton(rowF, "Apply to Selected", "main", "Apply the .ffx file to the selected layers", 130);
 
