@@ -9,7 +9,7 @@ Panel ScriptUI cho After Effects: copy / dán keyframe, effects, Layer Styles gi
 3. Trong Preferences, bật **Allow Scripts to Write Files and Access Network**.
 4. Mở lại After Effects, chọn panel trong menu **Window**.
 
-Panel tự kiểm tra bản mới mỗi ngày một lần khi bạn dùng nó, hoặc bấm **Kiểm tra bản mới**.
+Panel tự kiểm tra bản mới mỗi ngày một lần khi bạn dùng nó, hoặc bấm **Check for Update**.
 
 ## Phát hành bản mới
 

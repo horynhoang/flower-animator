@@ -12,7 +12,7 @@
 */
 (function FlowerAnimator(thisObj) {
 
-    var VERSION = "4.1.0";
+    var VERSION = "4.2.0";
     var UPDATE_URL = "https://raw.githubusercontent.com/horynhoang/flower-animator/main/Flower_Animator.jsx";
     var SECTION = "FlowerAnimator";
     var END_MARK = "// END_OF_FLOWER_ANIMATOR";
@@ -129,7 +129,7 @@
     // Parser tu viet, khong dung eval nen file preset la khong the chay code
     function fromJSON(text) {
         var p = 0;
-        function fail() { throw new Error("JSON kh\u00f4ng h\u1ee3p l\u1ec7 (v\u1ecb tr\u00ed " + p + ")"); }
+        function fail() { throw new Error("Invalid JSON (position " + p + ")"); }
         function ws() {
             while (p < text.length) {
                 var c = text.charCodeAt(p);
@@ -620,7 +620,7 @@
 
     function applyPreset(comp, layers, preset, keepPos) {
         var start = comp.time, failed = [], i, done = 0;
-        app.beginUndoGroup("Flower Animator: d\u00e1n preset");
+        app.beginUndoGroup("Flower Animator: paste preset");
         try {
             if (preset.ls) { try { comp.openInViewer(); } catch (e0) {} }
             for (i = 0; i < layers.length; i++) {
@@ -729,21 +729,21 @@
     function writePresets(file, presets) {
         file.encoding = "UTF-8";
         if (!file.open("w")) {
-            throw new Error("Kh\u00f4ng ghi \u0111\u01b0\u1ee3c file. B\u1eadt Preferences > Scripting & Expressions > " +
+            throw new Error("Cannot write the file. Turn on Preferences > Scripting & Expressions > " +
                             "Allow Scripts to Write Files and Access Network.");
         }
         var ok = file.write(toJSON(presets));
         file.close();
-        if (!ok) throw new Error("Ghi file b\u1ecb l\u1ed7i.");
+        if (!ok) throw new Error("Writing the file failed.");
     }
 
     function readPresets(file) {
         file.encoding = "UTF-8";
-        if (!file.open("r")) throw new Error("Kh\u00f4ng m\u1edf \u0111\u01b0\u1ee3c file.");
+        if (!file.open("r")) throw new Error("Cannot open the file.");
         var text = file.read();
         file.close();
         var data = fromJSON(text), out = [], p;
-        if (!isArr(data)) throw new Error("File kh\u00f4ng ph\u1ea3i danh s\u00e1ch preset.");
+        if (!isArr(data)) throw new Error("This file is not a preset list.");
         for (var i = 0; i < data.length; i++) {
             p = upgradePreset(data[i]);
             if (p) out.push(p);
@@ -754,8 +754,8 @@
     // ------------------------------------------------------------------
     // 9. BAY CAP HOA -> O
     // ------------------------------------------------------------------
-    var EASES = ["Kh\u00f4ng ease (Linear)", "Ease In (ch\u1eadm \u2192 nhanh)", "Ease Out (nhanh \u2192 ch\u1eadm)",
-                 "Ease In-Out (m\u1ec1m 2 \u0111\u1ea7u)", "Expo (t\u0103ng t\u1ed1c g\u1eaft)", "Back (v\u01b0\u1ee3t \u0111\u00edch r\u1ed3i v\u1ec1)"];
+    var EASES = ["Linear", "Ease In", "Ease Out",
+                 "Ease In-Out", "Expo", "Back (overshoot)"];
 
     function animKeys(from, to, dur, easeIndex, frame) {
         var zero = [], i, over = [], mid, frames;
@@ -808,7 +808,7 @@
             plan.push({ src: src, from: positionAt(src, now), to: positionAt(layers[i + 1], now), vals: vals });
         }
 
-        app.beginUndoGroup("Flower Animator: bay c\u1eb7p");
+        app.beginUndoGroup("Flower Animator: animate pairs");
         try {
             for (i = 0; i < plan.length; i++) {
                 var it = plan[i], flower = it.src, nl = flower.duplicate(), xf, p, fx;
@@ -891,7 +891,7 @@
         catch (e) {
             quietRemove(f);
             if (host instanceof Panel) clearPanel(host);
-            alert("B\u1ea3n c\u1eadp nh\u1eadt b\u1ecb l\u1ed7i n\u00ean \u0111\u00e3 \u0111\u01b0\u1ee3c g\u1ee1, panel quay v\u1ec1 v" + VERSION + ".\n" + e.toString(), "Flower Animator");
+            alert("The update failed and was removed. Back to v" + VERSION + ".\n" + e.toString(), "Flower Animator");
             return false;
         }
         finally { G.FlowerAnimatorHost = null; }
@@ -901,7 +901,7 @@
     function checkUpdate() {
         var target = cacheFile(), tmp = new File(target.fsName + ".tmp"), text = "", v;
         if (!target.parent.exists && !target.parent.create()) {
-            return { status: "error", msg: "H\u00e3y b\u1eadt Allow Scripts to Write Files and Access Network trong Preferences." };
+            return { status: "error", msg: "Turn on Allow Scripts to Write Files and Access Network in Preferences." };
         }
         quietRemove(tmp);
         var cmd = (($.os.indexOf("Windows") >= 0) ? "curl.exe" : "/usr/bin/curl") +
@@ -913,23 +913,23 @@
             // Ten nguoi dung co dau: curl co the khong mo duoc duong dan, nen doc thang ket qua
             else if (/[^\x20-\x7E]/.test(tmp.fsName)) text = system.callSystem(cmd);
         } catch (e) {
-            return { status: "error", msg: "Kh\u00f4ng ki\u1ec3m tra \u0111\u01b0\u1ee3c b\u1ea3n m\u1edbi: " + e.message };
+            return { status: "error", msg: "Update check failed: " + e.message };
         }
         quietRemove(tmp);
         text = String(text).replace(/\r\n?/g, "\n");
         v = versionOf(text);
-        if (!v) return { status: "error", msg: "Kh\u00f4ng t\u1ea3i \u0111\u01b0\u1ee3c b\u1ea3n m\u1edbi (m\u1ea5t m\u1ea1ng ho\u1eb7c GitHub kh\u00f4ng ph\u1ea3n h\u1ed3i)." };
-        if (!isNewer(v, VERSION)) return { status: "current", msg: "v" + VERSION + " \u0111\u00e3 l\u00e0 b\u1ea3n m\u1edbi nh\u1ea5t." };
+        if (!v) return { status: "error", msg: "Update check failed (offline, or GitHub did not respond)." };
+        if (!isNewer(v, VERSION)) return { status: "current", msg: "v" + VERSION + " is the latest version." };
         target.encoding = "UTF-8";
         target.lineFeed = "Unix";
-        if (!target.open("w")) return { status: "error", msg: "Kh\u00f4ng ghi \u0111\u01b0\u1ee3c " + target.fsName };
+        if (!target.open("w")) return { status: "error", msg: "Cannot write " + target.fsName };
         target.write(text);
         target.close();
         if (versionOf(readText(target)) !== v) {
             quietRemove(target);
-            return { status: "error", msg: "B\u1ea3n c\u1eadp nh\u1eadt ch\u01b0a \u0111\u01b0\u1ee3c l\u01b0u tr\u1ecdn v\u1eb9n." };
+            return { status: "error", msg: "The update was not saved completely." };
         }
-        return { status: "updated", msg: "\u0110\u00e3 c\u1eadp nh\u1eadt l\u00ean v" + v };
+        return { status: "updated", msg: "Updated to v" + v };
     }
 
     // ------------------------------------------------------------------
@@ -954,9 +954,11 @@
 
         var C = lightTheme ? {
             accent: [0.45, 0.76, 0.92, 1], accentHi: [0.56, 0.83, 0.96, 1], onAccent: [0.04, 0.15, 0.22, 1],
+            violet: [0.72, 0.60, 0.96, 1], violetHi: [0.81, 0.71, 1, 1], onViolet: [0.13, 0.06, 0.24, 1],
             base: [0.80, 0.80, 0.80, 1], baseHi: [0.73, 0.73, 0.73, 1], text: [0.13, 0.13, 0.13, 1], dim: [0.38, 0.38, 0.38, 1]
         } : {
             accent: [0.53, 0.81, 0.92, 1], accentHi: [0.67, 0.88, 0.97, 1], onAccent: [0.04, 0.15, 0.22, 1],
+            violet: [0.72, 0.60, 0.96, 1], violetHi: [0.81, 0.71, 1, 1], onViolet: [0.13, 0.06, 0.24, 1],
             base: [0.24, 0.24, 0.25, 1], baseHi: [0.32, 0.32, 0.34, 1], text: [0.88, 0.88, 0.88, 1], dim: [0.60, 0.60, 0.62, 1]
         };
 
@@ -982,12 +984,14 @@
             part("e", w - d, h - d, d, d);
         }
 
-        // kind: "main" | "soft" | "chip"
+        // kind: "main" | "paste" (tim) | "soft" | "chip"
         function flatButton(parent, label, kind, tip, minW) {
+            var big = (kind === "main") || (kind === "paste");
             var b = parent.add("button", undefined, label);
             b.helpTip = tip || "";
-            b.preferredSize = [minW || 50, (kind === "main") ? 30 : 24];
-            b.minimumSize = [30, (kind === "main") ? 30 : 24];
+            b.preferredSize = [minW || 50, big ? 30 : 24];
+            b.minimumSize = [30, big ? 30 : 24];
+            b.maximumSize = [10000, big ? 30 : 24];
             // Trong cot, nut phai can "top" de giu dung thu tu khi panel bi keo gian
             b.alignment = ["fill", (parent.orientation === "row") ? "center" : "top"];
             b.on = false;
@@ -996,11 +1000,12 @@
                 try {
                     var w = this.size[0], h = this.size[1];
                     var hot = !!(state && state.mouseOver), down = !!(state && state.leftButtonPressed);
-                    var strong = (kind === "main") || (this.on && (kind === "chip"));
+                    var strong = big || (this.on && (kind === "chip"));
                     var font = strong ? FONT_B : FONT;
-                    var col = strong ? C.onAccent : ((this.on || (kind === "soft")) ? C.text : C.dim);
+                    var violet = (kind === "paste");
+                    var col = strong ? (violet ? C.onViolet : C.onAccent) : ((this.on || (kind === "soft")) ? C.text : C.dim);
                     if (strong) {
-                        roundFill(g, w, h, 4, (hot && !down) ? C.accentHi : C.accent);
+                        roundFill(g, w, h, 4, (hot && !down) ? (violet ? C.violetHi : C.accentHi) : (violet ? C.violet : C.accent));
                     } else {
                         roundFill(g, w, h, 4, (hot && !down) ? C.baseHi : C.base);
                     }
@@ -1034,15 +1039,15 @@
         }
 
         // Tieu de muc, co duong ke ngan cach voi muc phia tren
-        function section(text, first) {
-            if (!first) {
-                var line = win.add("panel");
-                line.alignment = ["fill", "top"];
-                line.preferredSize = [220, 2];
-                line.minimumSize = [30, 2];
-                line.maximumSize = [10000, 2];
-            }
-            var s = win.add("statictext", undefined, text);
+        function separator(parent) {
+            var line = parent.add("panel");
+            line.alignment = ["fill", "top"];
+            line.preferredSize = [220, 2];
+            line.minimumSize = [30, 2];
+            line.maximumSize = [10000, 2];
+        }
+        function section(parent, text) {
+            var s = parent.add("statictext", undefined, text);
             s.alignment = ["fill", "top"];
             try {
                 if (FONT_B) s.graphics.font = FONT_B;
@@ -1051,9 +1056,67 @@
             return s;
         }
 
+        // Sap lai bo cuc ma van giu kich thuoc panel dang dock
+        function relayout() {
+            var w = win.size ? win.size[0] : 0, h = win.size ? win.size[1] : 0;
+            win.layout.layout(true);
+            if ((win instanceof Panel) && (w > 0) && (h > 0)) win.size = [w, h];
+            win.layout.resize();
+        }
+
+        // Muc thu gon duoc: bam vao tieu de de an / hien, trang thai duoc nho lai
+        function foldSection(parent, text, key) {
+            var head = parent.add("button", undefined, text);
+            head.alignment = ["fill", "top"];
+            head.preferredSize = [220, 20];
+            head.minimumSize = [30, 20];
+            head.maximumSize = [10000, 20];
+            head.helpTip = "Click to collapse / expand";
+            var body = group(parent, "column", 6);
+            head.isOpen = (getSetting(key, "1") === "1");
+            head.onDraw = function (state) {
+                var g = this.graphics;
+                try {
+                    var col = (state && state.mouseOver) ? C.accentHi : C.accent;
+                    if (lightTheme) col = C.text;
+                    var y = this.size[1] / 2;
+                    g.newPath();
+                    if (this.isOpen) { g.moveTo(1, y - 2); g.lineTo(9, y - 2); g.lineTo(5, y + 3); }
+                    else { g.moveTo(3, y - 4); g.lineTo(8, y); g.lineTo(3, y + 4); }
+                    g.closePath();
+                    g.fillPath(g.newBrush(g.BrushType.SOLID_COLOR, col));
+                    var pen = g.newPen(g.PenType.SOLID_COLOR, col, 1);
+                    var sz = FONT_B ? g.measureString(this.text, FONT_B) : g.measureString(this.text);
+                    if (FONT_B) g.drawString(this.text, pen, 15, (this.size[1] - sz[1]) / 2, FONT_B);
+                    else g.drawString(this.text, pen, 15, (this.size[1] - sz[1]) / 2);
+                } catch (e) {
+                    try { g.drawOSControl(); } catch (e2) {}
+                }
+            };
+            function show() {
+                body.visible = head.isOpen;
+                body.maximumSize = [10000, head.isOpen ? 10000 : 0];
+            }
+            head.onClick = function () {
+                head.isOpen = !head.isOpen;
+                saveSetting(key, head.isOpen ? "1" : "0");
+                show();
+                relayout();
+                redraw(head);
+            };
+            show();
+            return body;
+        }
+
+        // Chi danh sach preset co gian. Phan tren va phan duoi la hai khoi rieng,
+        // nen nut va khoang cach khong bi keo gian theo chieu cao panel.
+        var top = group(win, "column", 6);
+        var list = win.add("listbox", undefined, [], { multiselect: false });
+        var bottom = group(win, "column", 6);
+
         // --- Muc 1: Preset ---
-        section("PRESET", true);
-        var gChips = group(win, "column", 4);
+        section(top, "PRESET");
+        var gChips = group(top, "column", 4);
         var chipRow1 = group(gChips, "row", 4), chipRow2 = group(gChips, "row", 4);
 
         function chip(parent, label, on, tip, w) {
@@ -1062,44 +1125,44 @@
             b.onClick = function () { this.on = !this.on; redraw(this); };
             return b;
         }
-        var chPos = chip(chipRow1, "Position", true, "Key Position, g\u1ed3m c\u1ea3 \u0111\u01b0\u1eddng cong chuy\u1ec3n \u0111\u1ed9ng", 58);
-        var chScale = chip(chipRow1, "Scale", true, "Key Scale", 58);
-        var chRot = chip(chipRow1, "Rotation", true, "Key Rotation (v\u00e0 X/Y/Orientation n\u1ebfu layer 3D)", 58);
-        var chOpa = chip(chipRow1, "Opacity", true, "Key Opacity", 58);
-        var chStyle = chip(chipRow2, "Layer Styles", true, "To\u00e0n b\u1ed9 style: b\u1eadt/t\u1eaft, th\u00f4ng s\u1ed1, key", 79);
-        var chFx = chip(chipRow2, "Effects", false, "To\u00e0n b\u1ed9 effect: th\u00f4ng s\u1ed1, key", 79);
-        var chExpr = chip(chipRow2, "Expression", false, "Expression c\u1ee7a c\u00e1c th\u00e0nh ph\u1ea7n \u0111ang ch\u1ecdn", 79);
+        var chPos = chip(chipRow1, "Position", true, "Position keys, including the motion path", 58);
+        var chScale = chip(chipRow1, "Scale", true, "Scale keys", 58);
+        var chRot = chip(chipRow1, "Rotation", true, "Rotation keys (plus X/Y/Orientation on 3D layers)", 58);
+        var chOpa = chip(chipRow1, "Opacity", true, "Opacity keys", 58);
+        var chStyle = chip(chipRow2, "Layer Styles", true, "All layer styles: on/off, values, keys", 79);
+        var chFx = chip(chipRow2, "Effects", false, "All effects: values, keys", 79);
+        var chExpr = chip(chipRow2, "Expression", false, "Expressions of the selected items", 79);
 
-        var btnCopy = flatButton(win, "Copy t\u1eeb layer \u0111ang ch\u1ecdn", "main", "Ch\u1ecdn \u0111\u00fang 1 layer ngu\u1ed3n");
+        var btnCopy = flatButton(top, "Copy from Selected Layer", "main", "Select exactly one source layer");
 
-        var list = win.add("listbox", undefined, [], { multiselect: false });
         list.alignment = ["fill", "fill"];
         list.preferredSize = [244, 96];
         list.minimumSize = [120, 50];
-        list.helpTip = "Double-click: d\u00e1n v\u00e0o layer \u0111ang ch\u1ecdn. Shift + Delete: xo\u00e1 preset.";
+        list.helpTip = "Double-click: paste to selected layers. Shift + Delete: delete preset.";
 
-        var ckKeep = win.add("checkbox", undefined, "Gi\u1eef v\u1ecb tr\u00ed hi\u1ec7n t\u1ea1i khi d\u00e1n Position");
+        var ckKeep = bottom.add("checkbox", undefined, "Keep current position when pasting");
         ckKeep.value = true;
         ckKeep.alignment = ["fill", "top"];
 
-        var btnApply = flatButton(win, "D\u00e1n v\u00e0o c\u00e1c layer \u0111ang ch\u1ecdn", "main", "D\u00e1n t\u1ea1i v\u1ecb tr\u00ed con tr\u1ecf th\u1eddi gian (CTI)");
+        var btnApply = flatButton(bottom, "Paste to Selected Layers", "paste", "Pastes at the current time");
         btnApply.alignment = ["fill", "top"];
 
-        var rowA = group(win, "row", 4);
+        var rowA = group(bottom, "row", 4);
         rowA.alignment = ["fill", "top"];
-        var btnRename = flatButton(rowA, "\u0110\u1ed5i t\u00ean", "soft", "\u0110\u1ed5i t\u00ean preset \u0111ang ch\u1ecdn");
-        var btnDel = flatButton(rowA, "Xo\u00e1", "soft", "Xo\u00e1 preset \u0111ang ch\u1ecdn");
-        var btnClear = flatButton(rowA, "Xo\u00e1 h\u1ebft", "soft", "Xo\u00e1 to\u00e0n b\u1ed9 danh s\u00e1ch");
+        var btnRename = flatButton(rowA, "Rename", "soft", "Rename the selected preset");
+        var btnDel = flatButton(rowA, "Delete", "soft", "Delete the selected preset");
+        var btnClear = flatButton(rowA, "Clear All", "soft", "Remove every preset from the list");
 
-        var rowB = group(win, "row", 4);
+        var rowB = group(bottom, "row", 4);
         rowB.alignment = ["fill", "top"];
-        var btnSave = flatButton(rowB, "L\u01b0u", "soft", "L\u01b0u c\u1ea1nh file project (.aep), l\u1ea7n sau t\u1ef1 n\u1ea1p");
-        var btnLoad = flatButton(rowB, "N\u1ea1p l\u1ea1i", "soft", "N\u1ea1p preset \u0111\u00e3 l\u01b0u c\u1ea1nh project");
-        var btnExport = flatButton(rowB, "Xu\u1ea5t\u2026", "soft", "L\u01b0u ra file .json b\u1ea5t k\u1ef3");
-        var btnImport = flatButton(rowB, "Nh\u1eadp\u2026", "soft", "Th\u00eam preset t\u1eeb file .json (\u0111\u1ecdc \u0111\u01b0\u1ee3c file b\u1ea3n c\u0169)");
+        var btnSave = flatButton(rowB, "Save", "soft", "Save next to the project (.aep); loads automatically next time");
+        var btnLoad = flatButton(rowB, "Reload", "soft", "Reload the presets saved next to the project");
+        var btnExport = flatButton(rowB, "Export\u2026", "soft", "Save to any .json file");
+        var btnImport = flatButton(rowB, "Import\u2026", "soft", "Add presets from a .json file (older files work too)");
 
         // --- Muc 2: Bay cap ---
-        section("BAY C\u1eb6P  (hoa 1, \u00f4 1, hoa 2, \u00f4 2\u2026)");
+        separator(bottom);
+        var gPairs = foldSection(bottom, "ANIMATE PAIRS", "openPairs");
         function field(parent, label) {
             var g = group(parent, "row", 6);
             var s = g.add("statictext", undefined, label);
@@ -1107,53 +1170,54 @@
             s.preferredSize = [62, 20];
             return g;
         }
-        var fFrames = field(win, "S\u1ed1 frame");
+        var fFrames = field(gPairs, "Frames");
         var edFrames = fFrames.add("edittext", undefined, "10");
         edFrames.characters = 4;
         edFrames.alignment = ["left", "center"];
         var ddEase = fFrames.add("dropdownlist", undefined, EASES);
         ddEase.preferredSize = [130, 24];
-        ddEase.helpTip = "Ki\u1ec3u ease c\u1ee7a chuy\u1ec3n \u0111\u1ed9ng";
+        ddEase.helpTip = "Easing of the move";
         ddEase.selection = 3;
-        var fTpl = field(win, "Layer m\u1eabu");
-        var ddTpl = fTpl.add("dropdownlist", undefined, ["Kh\u00f4ng d\u00f9ng"]);
+        var fTpl = field(gPairs, "Template");
+        var ddTpl = fTpl.add("dropdownlist", undefined, ["None"]);
         ddTpl.preferredSize = [110, 24];
-        ddTpl.helpTip = "Layer c\u00f3 s\u1eb5n key Scale / Rotation / Opacity \u0111\u1ec3 ch\u00e9p sang hoa";
+        ddTpl.helpTip = "Layer whose Scale / Rotation / Opacity keys are copied to the flowers";
         ddTpl.selection = 0;
-        var btnRefresh = flatButton(fTpl, "L\u00e0m m\u1edbi", "soft", "\u0110\u1ecdc l\u1ea1i danh s\u00e1ch layer c\u1ee7a comp", 56);
+        var btnRefresh = flatButton(fTpl, "Refresh", "soft", "Reload the layer list of this comp", 56);
         btnRefresh.alignment = ["right", "center"];
-        var rowT = group(win, "row", 4);
-        var tScale = chip(rowT, "Scale", true, "L\u1ea5y key Scale c\u1ee7a layer m\u1eabu", 58);
-        var tRot = chip(rowT, "Rotation", true, "L\u1ea5y key Rotation c\u1ee7a layer m\u1eabu", 58);
-        var tOpa = chip(rowT, "Opacity", true, "L\u1ea5y key Opacity c\u1ee7a layer m\u1eabu", 58);
-        var btnAnim = flatButton(win, "Animate c\u00e1c c\u1eb7p \u0111\u00e3 ch\u1ecdn", "main", "B\u1eaft \u0111\u1ea7u t\u1eeb v\u1ecb tr\u00ed CTI");
+        var rowT = group(gPairs, "row", 4);
+        var tScale = chip(rowT, "Scale", true, "Use the template's Scale keys", 58);
+        var tRot = chip(rowT, "Rotation", true, "Use the template's Rotation keys", 58);
+        var tOpa = chip(rowT, "Opacity", true, "Use the template's Opacity keys", 58);
+        var btnAnim = flatButton(gPairs, "Animate Selected Pairs", "main", "Select flower 1, box 1, flower 2, box 2\u2026 Starts at the current time.");
 
         // --- Muc 3: FFX ---
-        section("ANIMATION PRESET (.ffx)");
-        var txFfx = caption(win, "Ch\u01b0a ch\u1ecdn file");
+        separator(bottom);
+        section(bottom, "ANIMATION PRESET (.ffx)");
+        var txFfx = caption(bottom, "No file selected");
         txFfx.truncate = "middle";
         txFfx.preferredSize = [220, 18];
-        var rowF = group(win, "row", 4);
-        var btnPick = flatButton(rowF, "Ch\u1ecdn .ffx\u2026", "soft", "Ch\u1ecdn file Animation Preset", 90);
-        var btnFfx = flatButton(rowF, "\u00c1p v\u00e0o layer ch\u1ecdn", "main", "\u00c1p file .ffx v\u00e0o c\u00e1c layer \u0111ang ch\u1ecdn", 130);
+        var rowF = group(bottom, "row", 4);
+        var btnPick = flatButton(rowF, "Choose .ffx\u2026", "soft", "Choose an animation preset file", 90);
+        var btnFfx = flatButton(rowF, "Apply to Selected", "main", "Apply the .ffx file to the selected layers", 130);
+
+        // --- Muc 4: Cap nhat ---
+        separator(bottom);
+        var gUpdate = foldSection(bottom, "UPDATE  v" + VERSION, "openUpdate");
+        var rowU = group(gUpdate, "row", 6);
+        var ckAuto = rowU.add("checkbox", undefined, "Auto update");
+        ckAuto.helpTip = "Checks GitHub once a day while you use the panel and installs new versions.";
+        ckAuto.value = (getSetting("autoUpdate", "1") === "1");
+        ckAuto.alignment = ["fill", "center"];
+        var btnUpdate = flatButton(rowU, "Check for Update", "soft", "Download and run the latest version without restarting After Effects", 110);
+        btnUpdate.alignment = ["right", "center"];
 
         // --- Trang thai ---
-        var status = caption(win, "S\u1eb5n s\u00e0ng");
+        var status = caption(bottom, "Ready");
         status.alignment = ["fill", "top"];
         status.truncate = "end";
         status.preferredSize = [220, 18];
         function say(msg) { status.text = msg; status.helpTip = msg; }
-
-        // --- Cap nhat ---
-        var rowU = group(win, "row", 6);
-        var txVer = caption(rowU, "v" + VERSION);
-        txVer.alignment = ["left", "center"];
-        var ckAuto = rowU.add("checkbox", undefined, "T\u1ef1 c\u1eadp nh\u1eadt");
-        ckAuto.helpTip = "M\u1ed7i ng\u00e0y ki\u1ec3m tra GitHub m\u1ed9t l\u1ea7n khi b\u1ea1n d\u00f9ng panel, c\u00f3 b\u1ea3n m\u1edbi th\u00ec t\u1ef1 c\u00e0i.";
-        ckAuto.value = (getSetting("autoUpdate", "1") === "1");
-        ckAuto.alignment = ["fill", "center"];
-        var btnUpdate = flatButton(rowU, "Ki\u1ec3m tra b\u1ea3n m\u1edbi", "soft", "T\u1ea3i v\u00e0 ch\u1ea1y b\u1ea3n m\u1edbi ngay, kh\u00f4ng c\u1ea7n kh\u1edfi \u0111\u1ed9ng l\u1ea1i AE", 110);
-        btnUpdate.alignment = ["right", "center"];
 
         // ------------------------------------------------------------------
         // 12. SU KIEN
@@ -1162,8 +1226,8 @@
         function safe(fn) {
             return function () {
                 try { fn(); } catch (e) {
-                    alert("L\u1ed7i: " + e.message + (e.line ? "\n(d\u00f2ng " + e.line + ")" : ""), "Flower Animator");
-                    say("L\u1ed7i: " + e.message);
+                    alert("Error: " + e.message + (e.line ? "\n(line " + e.line + ")" : ""), "Flower Animator");
+                    say("Error: " + e.message);
                 }
             };
         }
@@ -1171,7 +1235,7 @@
         function activeComp() {
             var c = app.project ? app.project.activeItem : null;
             if (c && (c instanceof CompItem)) return c;
-            say("H\u00e3y m\u1edf m\u1ed9t composition tr\u01b0\u1edbc.");
+            say("Open a composition first.");
             return null;
         }
 
@@ -1205,7 +1269,7 @@
             var oldIndex = 0;
             try { if (old && c && (old.containingComp.id === c.id)) oldIndex = old.index; } catch (e) {}
             ddTpl.removeAll();
-            ddTpl.add("item", "Kh\u00f4ng d\u00f9ng");
+            ddTpl.add("item", "None");
             tplLayers = [];
             var pick = 0;
             if (c && (c instanceof CompItem)) {
@@ -1220,29 +1284,29 @@
         }
 
         function selectedIndex() {
-            if (list.selection === null) { say("H\u00e3y ch\u1ecdn m\u1ed9t preset trong danh s\u00e1ch."); return -1; }
+            if (list.selection === null) { say("Select a preset in the list."); return -1; }
             return list.selection.index;
         }
 
         btnCopy.onClick = safe(function () {
             var c = activeComp(); if (!c) return;
-            if (c.selectedLayers.length !== 1) { say("Ch\u1ecdn \u0111\u00fang 1 layer \u0111\u1ec3 copy."); return; }
+            if (c.selectedLayers.length !== 1) { say("Select exactly one layer to copy."); return; }
             var layer = c.selectedLayers[0];
             var p = buildPreset(layer, "", {
                 pos: chPos.on, scale: chScale.on, rot: chRot.on, opa: chOpa.on,
                 expr: chExpr.on, fx: chFx.on, styles: chStyle.on
             });
-            if (presetIsEmpty(p)) { say("Layer kh\u00f4ng c\u00f3 key / style n\u00e0o thu\u1ed9c c\u00e1c m\u1ee5c \u0111ang b\u1eadt."); return; }
-            var name = prompt("\u0110\u1eb7t t\u00ean preset:", layer.name, "Flower Animator");
+            if (presetIsEmpty(p)) { say("Nothing to copy: no keys or styles for the items turned on."); return; }
+            var name = prompt("Preset name:", layer.name, "Flower Animator");
             if (!name) return;
             p.name = name;
             presets.push(p);
             dirty = true;
             refreshList(presets.length - 1);
-            say("\u0110\u00e3 copy: " + presetTags(p));
+            say("Copied: " + presetTags(p));
             if (p.lost.length) {
-                alert("\u0110\u00e3 copy, nh\u01b0ng After Effects kh\u00f4ng cho script \u0111\u1ecdc:\n- " + p.lost.join("\n- ") +
-                      "\n\nMu\u1ed1n gi\u1eef \u0111\u1ee7 ph\u1ea7n n\u00e0y, h\u00e3y l\u01b0u layer th\u00e0nh Animation Preset r\u1ed3i d\u00f9ng m\u1ee5c Animation Preset (.ffx).", "Flower Animator");
+                alert("Copied, but After Effects does not let scripts read:\n- " + p.lost.join("\n- ") +
+                      "\n\nTo keep these, save the layer as an animation preset and use the Animation Preset (.ffx) section.", "Flower Animator");
             }
             delete p.lost;
         });
@@ -1251,20 +1315,20 @@
             var c = activeComp(); if (!c) return;
             var i = selectedIndex(); if (i < 0) return;
             var layers = snapshot(c.selectedLayers);
-            if (!layers.length) { say("Ch\u1ecdn \u00edt nh\u1ea5t 1 layer \u0111\u1ec3 d\u00e1n."); return; }
+            if (!layers.length) { say("Select at least one layer to paste to."); return; }
             var r = applyPreset(c, layers, presets[i], ckKeep.value);
-            say("\u0110\u00e3 d\u00e1n v\u00e0o " + r.done + " layer." + (r.failed.length ? " Kh\u00f4ng ghi \u0111\u01b0\u1ee3c: " + shortList(r.failed) : ""));
+            say("Pasted to " + r.done + " layer(s)." + (r.failed.length ? " Not written: " + shortList(r.failed) : ""));
         }
         btnApply.onClick = safe(doApply);
         list.onDoubleClick = safe(doApply);
 
         function doDelete() {
             var i = selectedIndex(); if (i < 0) return;
-            if (!confirm("Xo\u00e1 preset \"" + presets[i].name + "\"?")) return;
+            if (!confirm("Delete preset \"" + presets[i].name + "\"?")) return;
             presets.splice(i, 1);
             dirty = true;
             refreshList(Math.min(i, presets.length - 1));
-            say("\u0110\u00e3 xo\u00e1 preset.");
+            say("Preset deleted.");
         }
         btnDel.onClick = safe(doDelete);
         list.addEventListener("keydown", function (ev) {
@@ -1276,7 +1340,7 @@
 
         btnRename.onClick = safe(function () {
             var i = selectedIndex(); if (i < 0) return;
-            var n = prompt("T\u00ean m\u1edbi:", presets[i].name, "Flower Animator");
+            var n = prompt("New name:", presets[i].name, "Flower Animator");
             if (!n) return;
             presets[i].name = n;
             dirty = true;
@@ -1284,86 +1348,86 @@
         });
 
         btnClear.onClick = safe(function () {
-            if (!presets.length) { say("Danh s\u00e1ch \u0111ang tr\u1ed1ng."); return; }
-            if (!confirm("Xo\u00e1 to\u00e0n b\u1ed9 " + presets.length + " preset kh\u1ecfi danh s\u00e1ch?")) return;
+            if (!presets.length) { say("The list is empty."); return; }
+            if (!confirm("Remove all " + presets.length + " preset(s) from the list?")) return;
             presets = [];
             dirty = true;
             refreshList(-1);
-            say("\u0110\u00e3 xo\u00e1 danh s\u00e1ch (file \u0111\u00e3 l\u01b0u v\u1eabn c\u00f2n cho t\u1edbi khi b\u1ea5m L\u01b0u).");
+            say("List cleared. The saved file is unchanged until you press Save.");
         });
 
         function exportAs() {
-            var f = File.saveDialog("L\u01b0u preset", "JSON:*.json");
+            var f = File.saveDialog("Save presets", "JSON:*.json");
             if (!f) return;
             if (!/\.json$/i.test(f.name)) f = new File(f.fsName + ".json");
             writePresets(f, presets);
             dirty = false;
-            say("\u0110\u00e3 l\u01b0u: " + f.displayName);
+            say("Saved: " + f.displayName);
         }
         btnExport.onClick = safe(function () {
-            if (!presets.length) { say("Ch\u01b0a c\u00f3 preset \u0111\u1ec3 xu\u1ea5t."); return; }
+            if (!presets.length) { say("No presets to export."); return; }
             exportAs();
         });
 
         btnSave.onClick = safe(function () {
             var f = projectPresetFile();
             if (!f) {
-                if (!presets.length) { say("Ch\u01b0a c\u00f3 preset \u0111\u1ec3 l\u01b0u."); return; }
-                say("Project ch\u01b0a l\u01b0u, h\u00e3y ch\u1ecdn n\u01a1i l\u01b0u preset.");
+                if (!presets.length) { say("No presets to save."); return; }
+                say("The project is not saved yet. Choose where to save the presets.");
                 exportAs();
                 return;
             }
-            if (!presets.length && !f.exists) { say("Ch\u01b0a c\u00f3 preset \u0111\u1ec3 l\u01b0u."); return; }
-            if (!presets.length && !confirm("Danh s\u00e1ch tr\u1ed1ng. Ghi \u0111\u00e8 file preset c\u1ee7a project b\u1eb1ng danh s\u00e1ch tr\u1ed1ng?")) return;
+            if (!presets.length && !f.exists) { say("No presets to save."); return; }
+            if (!presets.length && !confirm("The list is empty. Overwrite the project's preset file with an empty list?")) return;
             writePresets(f, presets);
             dirty = false;
-            say("\u0110\u00e3 l\u01b0u c\u1ea1nh project: " + f.displayName);
+            say("Saved next to the project: " + f.displayName);
         });
 
         btnLoad.onClick = safe(function () {
             var f = projectPresetFile();
-            if (!f || !f.exists) { say("Project n\u00e0y ch\u01b0a c\u00f3 file preset. D\u00f9ng Nh\u1eadp\u2026 \u0111\u1ec3 ch\u1ecdn file."); return; }
-            if (dirty && presets.length && !confirm("Danh s\u00e1ch c\u00f3 thay \u0111\u1ed5i ch\u01b0a l\u01b0u. V\u1eabn n\u1ea1p l\u1ea1i t\u1eeb file?")) return;
+            if (!f || !f.exists) { say("This project has no preset file. Use Import\u2026 to choose one."); return; }
+            if (dirty && presets.length && !confirm("The list has unsaved changes. Reload from file anyway?")) return;
             presets = readPresets(f);
             dirty = false;
             refreshList(0);
-            say("\u0110\u00e3 n\u1ea1p " + presets.length + " preset.");
+            say("Loaded " + presets.length + " preset(s).");
         });
 
         btnImport.onClick = safe(function () {
-            var f = File.openDialog("Ch\u1ecdn file preset", "JSON:*.json", false);
+            var f = File.openDialog("Choose a preset file", "JSON:*.json", false);
             if (!f) return;
             var add = readPresets(f), first = presets.length;
             presets = presets.concat(add);
             if (add.length) dirty = true;
             refreshList(first);
-            say("\u0110\u00e3 th\u00eam " + add.length + " preset.");
+            say("Added " + add.length + " preset(s).");
         });
 
-        btnRefresh.onClick = safe(function () { refreshLayers(); say("\u0110\u00e3 l\u00e0m m\u1edbi danh s\u00e1ch layer."); });
+        btnRefresh.onClick = safe(function () { refreshLayers(); say("Layer list refreshed."); });
 
         btnAnim.onClick = safe(function () {
             var c = activeComp(); if (!c) return;
             var layers = snapshot(c.selectedLayers), n = parseInt(edFrames.text, 10), tpl = null, i;
-            if ((layers.length < 2) || (layers.length % 2 !== 0)) { say("Ch\u1ecdn theo c\u1eb7p hoa \u2192 \u00f4 (s\u1ed1 layer ph\u1ea3i ch\u1eb5n)."); return; }
-            if (isNaN(n) || (n < 1)) { say("S\u1ed1 frame kh\u00f4ng h\u1ee3p l\u1ec7."); return; }
+            if ((layers.length < 2) || (layers.length % 2 !== 0)) { say("Select flower \u2192 box pairs (an even number of layers)."); return; }
+            if (isNaN(n) || (n < 1)) { say("Invalid number of frames."); return; }
             for (i = 0; i < layers.length; i++) {
-                if (!layers[i].property(M.XFORM).property(M.SCALE)) { say("Layer \"" + layers[i].name + "\" kh\u00f4ng d\u00f9ng \u0111\u01b0\u1ee3c."); return; }
+                if (!layers[i].property(M.XFORM).property(M.SCALE)) { say("Layer \"" + layers[i].name + "\" cannot be used."); return; }
             }
             if (ddTpl.selection && (ddTpl.selection.index > 0)) {
                 tpl = tplLayers[ddTpl.selection.index - 1];
                 var valid = false;
                 try { valid = (tpl.containingComp.id === c.id); } catch (e) { valid = false; }
-                if (!valid) { refreshLayers(); say("Layer m\u1eabu kh\u00f4ng c\u00f2n trong comp n\u00e0y, h\u00e3y ch\u1ecdn l\u1ea1i."); return; }
+                if (!valid) { refreshLayers(); say("The template layer is no longer in this comp. Choose again."); return; }
             }
             var r = animatePairs(c, layers, n, ddEase.selection ? ddEase.selection.index : 3, tpl,
                                  { scale: tScale.on, rot: tRot.on, opa: tOpa.on });
             refreshLayers();
-            say("\u0110\u00e3 animate " + r.done + " c\u1eb7p." + (r.failed.length ? " Kh\u00f4ng ghi \u0111\u01b0\u1ee3c: " + shortList(r.failed) : ""));
+            say("Animated " + r.done + " pair(s)." + (r.failed.length ? " Not written: " + shortList(r.failed) : ""));
         });
 
         btnPick.onClick = safe(function () {
-            var f = File.openDialog("Ch\u1ecdn Animation Preset", "Animation Preset:*.ffx", false);
+            var f = File.openDialog("Choose an animation preset", "Animation Preset:*.ffx", false);
             if (!f) return;
             ffxFile = f;
             txFfx.text = f.displayName;
@@ -1372,10 +1436,10 @@
 
         btnFfx.onClick = safe(function () {
             var c = activeComp(); if (!c) return;
-            if (!ffxFile || !ffxFile.exists) { say("Ch\u01b0a ch\u1ecdn file .ffx h\u1ee3p l\u1ec7."); return; }
+            if (!ffxFile || !ffxFile.exists) { say("Choose a valid .ffx file first."); return; }
             var layers = snapshot(c.selectedLayers), bad = [], i;
-            if (!layers.length) { say("Ch\u1ecdn c\u00e1c layer c\u1ea7n \u00e1p preset."); return; }
-            app.beginUndoGroup("Flower Animator: \u00e1p .ffx");
+            if (!layers.length) { say("Select the layers to apply the preset to."); return; }
+            app.beginUndoGroup("Flower Animator: apply .ffx");
             try {
                 for (i = 0; i < layers.length; i++) {
                     // applyPreset tac dong len moi layer dang chon, nen chi chon tung layer mot
@@ -1386,7 +1450,7 @@
             } finally {
                 app.endUndoGroup();
             }
-            say("\u0110\u00e3 \u00e1p cho " + (layers.length - bad.length) + " layer." + (bad.length ? " L\u1ed7i: " + shortList(bad) : ""));
+            say("Applied to " + (layers.length - bad.length) + " layer(s)." + (bad.length ? " Failed: " + shortList(bad) : ""));
         });
 
         ckAuto.onClick = function () { saveSetting("autoUpdate", ckAuto.value ? "1" : "0"); };
@@ -1396,7 +1460,7 @@
         G.FlowerAnimatorId = myId;
 
         function doUpdate() {
-            say("\u0110ang ki\u1ec3m tra b\u1ea3n m\u1edbi\u2026");
+            say("Checking for updates\u2026");
             var r = checkUpdate();
             if (r.status !== "error") saveSetting("lastCheck", (new Date()).getTime());
             say(r.msg);
@@ -1428,21 +1492,20 @@
                 presets = fromJSON(state.presets);
                 dirty = !!state.dirty;
                 refreshList(0);
-                say("\u0110\u00e3 c\u1eadp nh\u1eadt l\u00ean v" + VERSION + ".");
+                say("Updated to v" + VERSION + ".");
             } else if (auto && auto.exists) {
                 presets = readPresets(auto);
                 refreshList(0);
-                say("\u0110\u00e3 t\u1ef1 n\u1ea1p " + presets.length + " preset c\u1ee7a project.");
+                say("Auto-loaded " + presets.length + " project preset(s).");
             }
-        } catch (eAuto) { say("Kh\u00f4ng \u0111\u1ecdc \u0111\u01b0\u1ee3c file preset c\u1ee7a project: " + eAuto.message); }
+        } catch (eAuto) { say("Cannot read the project's preset file: " + eAuto.message); }
 
         win.onResizing = win.onResize = function () { this.layout.resize(); };
         if (win instanceof Window) {
             win.center();
             win.show();
         } else {
-            win.layout.layout(true);
-            win.layout.resize();
+            relayout();
         }
     }
 
